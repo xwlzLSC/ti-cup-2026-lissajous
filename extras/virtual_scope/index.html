@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>虚拟 XY 示波器</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-block">
+      <span class="brand-mark">XY</span>
+      <div>
+        <h1>虚拟李萨如示波器</h1>
+        <p>F题 · 第五问视觉闭环实验台</p>
+      </div>
+    </div>
+
+    <nav class="preset-bar" aria-label="波形预设">
+      <button class="preset-button active" type="button" data-preset="probe">稀疏测频</button>
+      <button class="preset-button" type="button" data-preset="diagonal">／ 对角线</button>
+      <button class="preset-button" type="button" data-preset="circle">○ 圆</button>
+      <button class="preset-button" type="button" data-preset="eight">∞ 双环</button>
+    </nav>
+
+    <div class="run-controls">
+      <span class="run-indicator"><i></i><strong id="runState">RUN</strong></span>
+      <button class="icon-button" id="pauseButton" type="button" aria-label="暂停" title="暂停">Ⅱ</button>
+      <button class="icon-button" id="clearButton" type="button" aria-label="清除余辉" title="清除余辉">×</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="channel-panel x-panel" aria-labelledby="xChannelTitle">
+      <div class="panel-heading">
+        <span class="channel-badge x-badge">X</span>
+        <div>
+          <h2 id="xChannelTitle">水平输入</h2>
+          <output id="xSummary">正弦 · 100.000 kHz</output>
+        </div>
+      </div>
+
+      <label class="control-field">
+        <span>波形</span>
+        <select id="xWaveform" data-channel="x">
+          <option value="sine">正弦波</option>
+          <option value="square">方波</option>
+          <option value="triangle">三角波</option>
+          <option value="sawUp">上升锯齿</option>
+          <option value="sawDown">下降锯齿</option>
+          <option value="scanSaw">平滑扫描</option>
+          <option value="pulseSaw">脉冲锯齿</option>
+          <option value="pulse">脉冲波</option>
+          <option value="noise">伪随机噪声</option>
+          <option value="dc">直流</option>
+        </select>
+      </label>
+
+      <label class="control-field frequency-field">
+        <span>频率</span>
+        <div class="number-unit">
+          <input id="xFrequency" data-channel="x" type="number" min="1000" max="100000" step="100" value="100000">
+          <b>Hz</b>
+        </div>
+      </label>
+
+      <label class="control-field range-field">
+        <span>峰峰幅度 <output id="xAmplitudeValue">8.0 div</output></span>
+        <input id="xAmplitude" data-channel="x" type="range" min="0" max="10" step="0.1" value="8">
+      </label>
+
+      <label class="control-field range-field">
+        <span>相位 <output id="xPhaseValue">0°</output></span>
+        <input id="xPhase" data-channel="x" type="range" min="-180" max="180" step="1" value="0">
+      </label>
+
+      <label class="control-field range-field">
+        <span>偏置 <output id="xOffsetValue">0.0 div</output></span>
+        <input id="xOffset" data-channel="x" type="range" min="-2" max="2" step="0.1" value="0">
+      </label>
+
+      <label class="control-field range-field">
+        <span id="xShapeLabel">占空 / 斜坡 <output id="xDutyValue">50%</output></span>
+        <input id="xDuty" data-channel="x" type="range" min="2" max="98" step="1" value="50">
+      </label>
+    </section>
+
+    <section class="scope-area" aria-label="XY显示区域">
+      <div class="scope-frame">
+        <div class="scope-header">
+          <div class="scope-title">
+            <strong>XY DISPLAY</strong>
+            <span id="figureName">稀疏测频扫描</span>
+          </div>
+          <div class="scope-status">
+          <span><i class="x-dot"></i>X SOURCE</span>
+          <span><i class="y-dot"></i>Y DAC</span>
+            <span class="locked-status" id="lockStatus">COHERENT</span>
+          </div>
+        </div>
+
+        <div class="scope-stage" id="scopeStage">
+          <canvas id="scopeCanvas" aria-label="李萨如轨迹画布"></canvas>
+          <div class="axis-label axis-x">X</div>
+          <div class="axis-label axis-y">Y</div>
+          <div class="scope-readout top-left" id="timeReadout">SPAN 0.05 ms</div>
+          <div class="scope-readout bottom-right" id="sampleReadout">1800 DRAW</div>
+        </div>
+
+        <div class="scope-footer">
+          <span>GRID <strong>10 × 8 div</strong></span>
+          <span>MODE <strong>XY</strong></span>
+          <span>TRACE <strong id="traceModeReadout">PERSIST</strong></span>
+          <span>FPS <strong id="fpsReadout">60</strong></span>
+        </div>
+      </div>
+
+      <div class="measurement-strip" aria-label="测量结果">
+        <div class="metric-cell">
+          <span>频率关系 Y:X</span>
+          <strong id="ratioMetric">1 : 5</strong>
+        </div>
+        <div class="metric-cell">
+          <span>X 峰峰值</span>
+          <strong id="xVppMetric">8.0 div</strong>
+        </div>
+        <div class="metric-cell">
+          <span>Y 峰峰值</span>
+          <strong id="yVppMetric">7.4 div</strong>
+        </div>
+        <div class="metric-cell emphasized">
+          <span id="probeMetricLabel">有效扫描周期数</span>
+          <strong id="probeMetric">4.95</strong>
+        </div>
+        <div class="metric-cell">
+          <span>当前测点</span>
+          <strong id="pointMetric">0 / 3</strong>
+        </div>
+        <div class="metric-cell estimate-cell">
+          <span>识别频率</span>
+          <strong id="estimateMetric">--</strong>
+        </div>
+      </div>
+
+      <div class="sparse-control-bar" aria-label="稀疏测频控制">
+        <div class="sparse-status">
+          <span>稀疏测频</span>
+          <strong id="probeStatus">READY</strong>
+        </div>
+        <div class="probe-sequence" aria-label="测点序列">
+          <span class="probe-chip" data-probe-index="0">20 kHz</span>
+          <i>→</i>
+          <span class="probe-chip" data-probe-index="1">5 kHz</span>
+          <i>→</i>
+          <span class="probe-chip" data-probe-index="2">1 kHz</span>
+        </div>
+        <div class="point-limit">
+          <span>测点上限</span>
+          <strong>3</strong>
+        </div>
+        <button id="autoProbeButton" type="button">▶ 运行识别</button>
+      </div>
+    </section>
+
+    <section class="channel-panel y-panel" aria-labelledby="yChannelTitle">
+      <div class="panel-heading">
+        <span class="channel-badge y-badge">Y</span>
+        <div>
+          <h2 id="yChannelTitle">垂直输出</h2>
+          <output id="ySummary">平滑扫描 · 20.000 kHz</output>
+        </div>
+      </div>
+
+      <label class="control-field">
+        <span>波形</span>
+        <select id="yWaveform" data-channel="y">
+          <option value="sine">正弦波</option>
+          <option value="square">方波</option>
+          <option value="triangle">三角波</option>
+          <option value="sawUp">上升锯齿</option>
+          <option value="sawDown">下降锯齿</option>
+          <option value="scanSaw" selected>平滑扫描</option>
+          <option value="pulseSaw">脉冲锯齿</option>
+          <option value="pulse">脉冲波</option>
+          <option value="noise">伪随机噪声</option>
+          <option value="dc">直流</option>
+        </select>
+      </label>
+
+      <label class="control-field frequency-field">
+        <span>频率</span>
+        <div class="number-unit">
+          <input id="yFrequency" data-channel="y" type="number" min="0.1" max="200000" step="100" value="20000">
+          <b>Hz</b>
+        </div>
+      </label>
+
+      <label class="control-field range-field">
+        <span>峰峰幅度 <output id="yAmplitudeValue">7.4 div</output></span>
+        <input id="yAmplitude" data-channel="y" type="range" min="0" max="10" step="0.1" value="7.4">
+      </label>
+
+      <label class="control-field range-field">
+        <span>相位 <output id="yPhaseValue">0°</output></span>
+        <input id="yPhase" data-channel="y" type="range" min="-180" max="180" step="1" value="0">
+      </label>
+
+      <label class="control-field range-field">
+        <span>偏置 <output id="yOffsetValue">0.0 div</output></span>
+        <input id="yOffset" data-channel="y" type="range" min="-2" max="2" step="0.1" value="0">
+      </label>
+
+      <label class="control-field range-field">
+        <span id="yShapeLabel">有效线性扫描 <output id="yDutyValue">99%</output></span>
+        <input id="yDuty" data-channel="y" type="range" min="2" max="99" step="1" value="99">
+      </label>
+    </section>
+  </main>
+
+  <section class="trace-controls" aria-label="显示设置">
+    <div class="trace-group">
+      <span class="trace-heading">采集窗口</span>
+      <label class="compact-field">
+        <input id="windowMs" type="number" min="0.005" max="1000" step="0.01" value="0.05">
+        <b>ms</b>
+      </label>
+    </div>
+    <div class="trace-group grow">
+      <label class="range-field compact-range">
+        <span>余辉 <output id="persistenceValue">52%</output></span>
+        <input id="persistence" type="range" min="0" max="98" step="1" value="52">
+      </label>
+    </div>
+    <div class="trace-group grow">
+      <label class="range-field compact-range">
+        <span>亮度 <output id="intensityValue">82%</output></span>
+        <input id="intensity" type="range" min="20" max="100" step="1" value="82">
+      </label>
+    </div>
+    <div class="trace-group grow">
+      <label class="range-field compact-range">
+        <span>线宽 <output id="lineWidthValue">1.4 px</output></span>
+        <input id="lineWidth" type="range" min="0.6" max="4" step="0.1" value="1.4">
+      </label>
+    </div>
+    <div class="trace-actions">
+      <label class="toggle-field">
+        <input id="gridToggle" type="checkbox" checked>
+        <span>网格</span>
+      </label>
+      <button id="swapButton" type="button">交换 X / Y</button>
+      <button id="resetButton" type="button">复位参数</button>
+    </div>
+  </section>
+
+  <script src="app.js"></script>
+</body>
+</html>
